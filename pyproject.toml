@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scalable-integrity-checker"
+version = "0.1.0"
+description = "Scalable Greenplum to PostgreSQL post-migration data integrity checker"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "psycopg[binary]>=3.1.0",
+  "pyyaml>=6.0",
+]
+
+[project.scripts]
+scalable-integrity-checker = "scalable_integrity_checker.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["scalable_integrity_checker*"]

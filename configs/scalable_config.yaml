@@ -1,0 +1,90 @@
+# Alternate scalable integrity checker configuration.
+# Keep credentials in environment variables.
+
+greenplum:
+  host: "gp_coordinator"
+  port: 5432
+  database: "gp_db"
+  user: "migration_user"
+  password: "${GP_PASSWORD}"
+  options: "-c statement_timeout=0"
+
+postgres:
+  host: "localhost"
+  port: 5432
+  database: "pg_db"
+  user: "migration_user"
+  password: "${PG_PASSWORD}"
+  options: "-c statement_timeout=0"
+
+execution:
+  max_workers: 2
+  statement_timeout_ms: 0
+  lock_timeout_ms: 0
+  retry_count: 2
+  sample_modulus: 10000
+  sample_remainders: [0]
+
+manifest:
+  schema: "integrity_audit"
+  table: "chunk_manifest"
+
+output:
+  report_dir: "./scalable_integrity_checker/reports"
+  format: "json"
+
+column_exclusions:
+  global:
+    - "etl_load_timestamp"
+    - "etl_batch_id"
+  per_table:
+    sales:
+      - "gp_segment_id"
+
+tables:
+  - schema: "public"
+    name: "sales"
+    primary_key: ["sale_id"]
+    checks: ["schema", "fingerprint", "sample"]
+    important_columns:
+      - "sale_amount"
+      - "sale_date"
+      - "customer_id"
+    chunking:
+      strategy: "date_range"
+      column: "sale_date"
+      ranges:
+        - id: "2025_01"
+          start: "2025-01-01"
+          end: "2025-02-01"
+        - id: "2025_02"
+          start: "2025-02-01"
+          end: "2025-03-01"
+
+  - schema: "public"
+    name: "orders"
+    primary_key: ["order_id"]
+    checks: ["schema", "fingerprint", "sample"]
+    important_columns:
+      - "order_total"
+      - "order_date"
+      - "customer_id"
+    chunking:
+      strategy: "numeric_range"
+      column: "order_id"
+      chunk_size: 10000000
+
+  - schema: "public"
+    name: "customers"
+    primary_key: ["customer_id"]
+    checks: ["schema", "fingerprint", "sample"]
+    important_columns:
+      - "customer_id"
+      - "created_at"
+    chunking:
+      strategy: "explicit_predicates"
+      predicates:
+        - id: "active"
+          where: "status = 'ACTIVE'"
+        - id: "inactive"
+          where: "status <> 'ACTIVE' OR status IS NULL"
